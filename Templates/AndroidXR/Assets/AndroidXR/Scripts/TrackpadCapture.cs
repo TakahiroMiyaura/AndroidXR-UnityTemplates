@@ -1,26 +1,27 @@
+// Copyright (c) 2026 Takahiro Miyaura
+// SPDX-License-Identifier: BSL-1.0
+// Distributed under the Boost Software License, Version 1.0.
+// See https://www.boost.org/LICENSE_1_0.txt
+
 using UnityEngine;
 #if UNITY_ANDROID && !UNITY_EDITOR
 using UnityEngine.Android;
 #endif
 
 /// <summary>
-/// Android の Pointer Capture で、トラックパッド（AURA のパックなど）の指ごとの絶対座標を受け取る。
-/// 権限も AndroidManifest の変更も要らない。C# から View の requestPointerCapture を呼び、
-/// View.OnCapturedPointerListener（AndroidJavaProxy）で MotionEvent を受ける。
-/// - 座標はパッドの値がそのまま来る（AURA のパック: X 0〜1440、Y 0〜2880。右手で持つと右端が 1440、上が 0）
-/// - コールバックは Android の UI スレッドで来るので、lock して受け渡す。メインスレッドからは Read で読む
-/// - キャプチャ中は OS の操作（カーソル・ランチャーを出すジェスチャ）が止まる。Stop で解くと戻る
-/// - アプリが前面でなくなると Android が自動で解く。Wanted のあいだは CheckCaptured（1 秒に 1 回）で取り直す
-/// - パッドの無い端末でもエラーにはならない（イベントが来ないだけ）。Editor では何もしない
+/// Android の Pointer Capture で、トラックパッド（AURA のパックなど）の指ごとの絶対座標を受け取る。権限も manifest の変更も要らない。
+/// Start でキャプチャを始め、Read で今触れている指を読み、Stop で解く。キャプチャ中は OS のカーソルとランチャーのジェスチャが止まる。
+/// アプリが前面でなくなると Android がキャプチャを解くので、Wanted のあいだは CheckCaptured を 1 秒に 1 回呼ぶ。
+/// パッドの無い端末ではイベントが来ないだけ。Editor では何もしない。
 ///
 /// Reads the absolute position of each finger on a touchpad (e.g. the AURA puck) through Android pointer capture.
-/// No permission or manifest change is needed: request capture on the focused View and listen with an
-/// OnCapturedPointerListener (AndroidJavaProxy). Callbacks arrive on the Android UI thread; read them with Read.
-/// While captured, the system cursor and launcher gestures stop; Stop gives them back.
-/// Android drops capture when the app loses focus, so call CheckCaptured about once a second while Wanted.
+/// No permission or manifest change is needed. Start begins capture, Read returns the touching fingers, Stop releases it.
+/// While captured, the system cursor and launcher gestures stop. Android drops capture when the app loses focus,
+/// so call CheckCaptured about once a second while Wanted. Does nothing in the Editor.
 /// </summary>
 public static class TrackpadCapture
 {
+    /// <summary>パッドに触れている 1 本の指（Id は MotionEvent のポインター ID、X / Y はパッドの座標）。</summary>
     public struct Finger
     {
         public int Id;
@@ -30,7 +31,6 @@ public static class TrackpadCapture
 
     public const int MaxFingers = 10;
 
-    // MotionEvent の値
     const int ActionUp = 1, ActionCancel = 3, ActionPointerUp = 6;
 
     static readonly object gate = new object();
@@ -44,24 +44,24 @@ public static class TrackpadCapture
     static Listener listener;
     static AndroidJavaObject view;
 
-    // Android の UI スレッドで呼ばれる
+    /// <summary>View.OnCapturedPointerListener の実装。Android の UI スレッドで呼ばれる。</summary>
     class Listener : AndroidJavaProxy
     {
         readonly Finger[] scratch = new Finger[MaxFingers];
 
         public Listener() : base("android.view.View$OnCapturedPointerListener") { }
 
+        /// <summary>MotionEvent から触れている指を取り出し、lock して共有の配列へ写す。</summary>
         public bool onCapturedPointer(AndroidJavaObject v, AndroidJavaObject e)
         {
             try
             {
                 var action = e.Call<int>("getActionMasked");
-                var count = e.Call<int>("getPointerCount");
-                // 指が離れたイベントにも、離れた指の座標が入っている。それは数えない
-                var lifted = action == ActionPointerUp ? e.Call<int>("getActionIndex") : -1;
                 var allUp = action == ActionUp || action == ActionCancel;
+                var count = allUp ? 0 : e.Call<int>("getPointerCount");
+                var lifted = action == ActionPointerUp ? e.Call<int>("getActionIndex") : -1;
                 var n = 0;
-                for (var i = 0; i < count && n < MaxFingers && !allUp; i++)
+                for (var i = 0; i < count && n < MaxFingers; i++)
                 {
                     if (i == lifted) continue;
                     scratch[n].Id = e.Call<int>("getPointerId", i);
@@ -90,13 +90,13 @@ public static class TrackpadCapture
     }
 #endif
 
-    /// <summary>Start から Stop までのあいだ true / True between Start and Stop</summary>
+    /// <summary>Start から Stop までのあいだ true。</summary>
     public static bool Wanted => wanted;
 
-    /// <summary>最後に確かめたとき、キャプチャを持っていたか / Whether capture was held at the last check</summary>
+    /// <summary>最後に確かめたとき、キャプチャを持っていたか。</summary>
     public static bool Captured { get { lock (gate) return captured; } }
 
-    /// <summary>今パッドに触れている指を into に写し、その本数を返す。events は受け取ったイベントの累計</summary>
+    /// <summary>今パッドに触れている指を into に写し、その本数を返す。events は受け取ったイベントの累計。</summary>
     public static int Read(Finger[] into, out int events)
     {
         lock (gate)
@@ -108,6 +108,7 @@ public static class TrackpadCapture
         }
     }
 
+    /// <summary>フォーカスのある View でキャプチャを求める。</summary>
     public static void Start()
     {
         if (wanted) return;
@@ -119,7 +120,6 @@ public static class TrackpadCapture
             try
             {
                 using var window = AndroidApplication.currentActivity.Call<AndroidJavaObject>("getWindow");
-                // フォーカスのある View（GameActivity では GameActivitySurfaceView）。無ければ DecorView
                 view?.Dispose();
                 view = window.Call<AndroidJavaObject>("getCurrentFocus") ?? window.Call<AndroidJavaObject>("getDecorView");
                 listener ??= new Listener();
@@ -135,6 +135,7 @@ public static class TrackpadCapture
 #endif
     }
 
+    /// <summary>キャプチャを解き、OS の操作を戻す。</summary>
     public static void Stop()
     {
         if (!wanted) return;
@@ -160,10 +161,7 @@ public static class TrackpadCapture
 #endif
     }
 
-    /// <summary>
-    /// キャプチャを持っているかを確かめ（結果は少し後に Captured に入る）、外れていれば取り直す。Wanted のあいだ 1 秒に 1 回呼ぶ。
-    /// Checks whether capture is still held (Captured updates a moment later) and asks again if lost.
-    /// </summary>
+    /// <summary>キャプチャを持っているかを確かめ（結果は少し後に Captured に入る）、外れていれば取り直す。</summary>
     public static void CheckCaptured()
     {
 #if UNITY_ANDROID && !UNITY_EDITOR

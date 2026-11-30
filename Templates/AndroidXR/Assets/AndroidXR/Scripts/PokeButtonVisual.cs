@@ -1,3 +1,8 @@
+// Copyright (c) 2026 Takahiro Miyaura
+// SPDX-License-Identifier: BSL-1.0
+// Distributed under the Boost Software License, Version 1.0.
+// See https://www.boost.org/LICENSE_1_0.txt
+
 using UnityEngine;
 using UnityEngine.XR.Interaction.Toolkit.Filtering;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
@@ -45,9 +50,9 @@ public class PokeButtonVisual : MonoBehaviour
         cap.localPosition = capStart + Vector3.forward * (pressDepth * strength);
 
         if (capRenderer == null) return;
-        var color = interactable != null && interactable.isSelected ? pressedColor
-            : interactable != null && interactable.isHovered ? hoverColor
-            : normalColor;
+        var color = normalColor;
+        if (interactable != null)
+            color = interactable.isSelected ? pressedColor : interactable.isHovered ? hoverColor : normalColor;
         block.SetColor(BaseColor, color);
         capRenderer.SetPropertyBlock(block);
     }

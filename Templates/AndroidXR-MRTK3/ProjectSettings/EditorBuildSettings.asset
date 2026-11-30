@@ -7,16 +7,16 @@ EditorBuildSettings:
   m_Scenes:
   - enabled: 1
     path: Assets/Scenes/MRTK3_VR_SampleScene.unity
-    guid: d57a410b496d4e44ab5fb187a806c84a
+    guid: 778000650fc5b2f41a81779bb73608b0
   - enabled: 1
     path: Assets/Scenes/MRTK3_Passthrough_SampleScene.unity
-    guid: 09bd59e651deb6a4c8aaa6869b9c6aa8
+    guid: c0afb2bd92f5e67409261d684f0273ef
   - enabled: 1
     path: Assets/Scenes/MRTK3_EyeAndHand_SampleScene.unity
-    guid: 17796652da7ec8e4bb14248a9fe1c1f5
+    guid: d52352ac0a10f614e82a7ea016c9a147
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
-    com.unity.xr.arfoundation.simulation_settings: {fileID: 11400000, guid: 901f959a44d7d044fb23b9482e66cf05, type: 2}
-    com.unity.xr.management.loader_settings: {fileID: 11400000, guid: 904246d9a64570243b0e26fd137a7307, type: 2}
-    com.unity.xr.openxr.settings4: {fileID: 11400000, guid: 2bf85c9aebfb2d3439569c040c29151c, type: 2}
+    com.unity.xr.arfoundation.simulation_settings: {fileID: 11400000, guid: 3b80995fd608f2e44b9fd3fd3fd80ab0, type: 2}
+    com.unity.xr.management.loader_settings: {fileID: 11400000, guid: dd6dfebefe31747478c9b1d0aebad6e9, type: 2}
+    com.unity.xr.openxr.settings4: {fileID: 11400000, guid: 10d06789069d0784c93a112d74fd0e76, type: 2}
   m_UseUCBPForAssetBundles: 0

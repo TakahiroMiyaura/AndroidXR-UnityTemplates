@@ -1,24 +1,23 @@
+// Copyright (c) 2026 Takahiro Miyaura
+// SPDX-License-Identifier: BSL-1.0
+// Distributed under the Boost Software License, Version 1.0.
+// See https://www.boost.org/LICENSE_1_0.txt
+
 using System.Collections.Generic;
 using Google.XR.Extensions;
 using UnityEngine;
 using UnityEngine.XR;
 
 /// <summary>
-/// Android XR Extensions の Scene Meshing（XR_ANDROID_scene_meshing）で、現実の床・壁・家具のメッシュを作る。
-/// メッシュはプレハブ（奥行きだけ書くマテリアル + MeshCollider）で置くので、
-/// 現実の物の後ろの仮想物が隠れ、仮想物は現実の床や壁に当たる。
-///
+/// Android XR Extensions の Scene Meshing で、現実の床・壁・家具のメッシュを作る。
+/// 各メッシュは meshPrefab（奥行きだけ書くマテリアル + MeshCollider）で置くので、現実の物の後ろの仮想物が隠れ、仮想物は現実の面に当たる。
 /// XR Origin の Camera Offset の子に置き、SCENE_UNDERSTANDING_FINE が許可されてから有効にする（EnableAfterPermission）。
-/// Extensions のメッシュは位置・向き・大きさを生成結果で返すので、それを各メッシュの Transform に反映する
-/// （AR Mesh Manager はこれを反映しないため使わない）。
-/// 作り直しは少しずつ・間を空けて行う。一度に全部作り直すとコライダーの作成で CPU を使い切り、端末全体が重くなる。
-/// Android XR の「中央に再配置」で原点が変わると、置いてあるメッシュは古い原点のまま一緒に回ってしまうので、
-/// すべて作り直して、新しい原点での位置に置き直す。
+/// メッシュは maxMeshesPerBatch 個ずつ batchInterval 秒おきに作り、原点が変わったら（中央に再配置）すべて作り直す。
 ///
 /// Builds real-world meshes (floor, walls, furniture) with Android XR Extensions scene meshing.
-/// Each mesh uses the prefab (depth-only material + MeshCollider): virtual objects behind real surfaces are hidden
-/// and collide with them. Put this under the XR Origin and enable it after SCENE_UNDERSTANDING_FINE is granted.
-/// Meshes are regenerated a few at a time with a pause in between, to keep the device responsive.
+/// Each mesh uses meshPrefab (depth-only material + MeshCollider), so real surfaces hide and stop virtual objects.
+/// Put this under the XR Origin's Camera Offset and enable it after SCENE_UNDERSTANDING_FINE is granted.
+/// Meshes are generated a few at a time, and all of them are regenerated when the tracking origin changes.
 /// </summary>
 public class SpatialMeshController : MonoBehaviour
 {
@@ -33,15 +32,17 @@ public class SpatialMeshController : MonoBehaviour
 
     readonly Dictionary<MeshId, MeshFilter> meshes = new Dictionary<MeshId, MeshFilter>();
     readonly List<MeshInfo> meshInfos = new List<MeshInfo>();
-    // 作る（作り直す）必要があるメッシュ。差分は一度しか返らないので、ここに貯めて少しずつ処理する
     readonly List<MeshId> pending = new List<MeshId>();
     readonly HashSet<MeshId> pendingSet = new HashSet<MeshId>();
-    XRMeshSubsystem subsystem;
     readonly List<XRInputSubsystem> inputSubsystems = new List<XRInputSubsystem>();
+    XRMeshSubsystem subsystem;
     int generating;
     float nextBatchTime;
 
+    /// <summary>置いてあるメッシュの数。</summary>
     public int MeshCount => meshes.Count;
+
+    /// <summary>作る（作り直す）のを待っているメッシュの数。</summary>
     public int PendingCount => pending.Count;
 
     void OnEnable()
@@ -52,7 +53,6 @@ public class SpatialMeshController : MonoBehaviour
         if (subsystem == null)
             Debug.LogWarning("[SpatialMeshController] No XRMeshSubsystem. Enable 'Android XR (Extensions): Scene Meshing' in the OpenXR settings.");
 
-        // 原点が変わったら（中央に再配置など）、置いてあるメッシュを作り直す
         SubsystemManager.GetSubsystems(inputSubsystems);
         foreach (var input in inputSubsystems) input.trackingOriginUpdated += OnTrackingOriginUpdated;
     }
@@ -63,10 +63,10 @@ public class SpatialMeshController : MonoBehaviour
         inputSubsystems.Clear();
     }
 
+    /// <summary>原点が変わったら、置いてあるメッシュをすべて作り直す。</summary>
     void OnTrackingOriginUpdated(XRInputSubsystem input)
     {
-        foreach (var id in meshes.Keys)
-            if (pendingSet.Add(id)) pending.Add(id);
+        foreach (var id in meshes.Keys) Enqueue(id);
         Debug.Log($"[SpatialMeshController] Tracking origin updated. Regenerating {pending.Count} meshes");
     }
 
@@ -80,26 +80,31 @@ public class SpatialMeshController : MonoBehaviour
         var count = Mathf.Min(maxMeshesPerBatch, pending.Count);
         for (var i = 0; i < count; i++)
         {
-            var id = pending[0];
-            pending.RemoveAt(0);
-            pendingSet.Remove(id);
-            Generate(id);
+            pendingSet.Remove(pending[i]);
+            Generate(pending[i]);
         }
+        pending.RemoveRange(0, count);
     }
 
+    /// <summary>作り直しの待ち行列に加える（すでにあれば何もしない）。</summary>
+    void Enqueue(MeshId id)
+    {
+        if (pendingSet.Add(id)) pending.Add(id);
+    }
+
+    /// <summary>空間メッシュの差分を受け取り、追加・更新は待ち行列へ、削除はすぐ消す。</summary>
     void CollectChanges()
     {
         if (!subsystem.TryGetMeshInfos(meshInfos)) return;
         foreach (var info in meshInfos)
         {
-            // 手のメッシュなど、空間以外のメッシュは除く
             if (!subsystem.IsSceneMeshId(info.MeshId)) continue;
 
             switch (info.ChangeState)
             {
                 case MeshChangeState.Added:
                 case MeshChangeState.Updated:
-                    if (pendingSet.Add(info.MeshId)) pending.Add(info.MeshId);
+                    Enqueue(info.MeshId);
                     break;
                 case MeshChangeState.Removed:
                     if (pendingSet.Remove(info.MeshId)) pending.Remove(info.MeshId);
@@ -113,6 +118,7 @@ public class SpatialMeshController : MonoBehaviour
         }
     }
 
+    /// <summary>メッシュを（無ければプレハブから置いて）非同期で作る。</summary>
     void Generate(MeshId id)
     {
         if (!meshes.TryGetValue(id, out var filter))
@@ -124,13 +130,11 @@ public class SpatialMeshController : MonoBehaviour
             meshes.Add(id, filter);
         }
         generating++;
-        // ConsumeTransform: 頂点はメッシュのローカル座標で返り、位置・向き・大きさは結果に入る。
-        // コライダーはここでは渡さない: 渡すと変換を分ける前の座標で作られ、Transform が二重にかかって 90° 回転した位置になる
-        // （床がカメラを通る縦の面になる）。生成後に、表示用のメッシュから作り直す
         subsystem.GenerateMeshAsync(id, filter.sharedMesh, null, MeshVertexAttributes.Normals,
             OnMeshGenerated, MeshGenerationOptions.ConsumeTransform);
     }
 
+    /// <summary>生成結果の位置・向き・大きさを Transform に反映し、コライダーを作り直す。</summary>
     void OnMeshGenerated(MeshGenerationResult result)
     {
         generating--;
@@ -143,7 +147,6 @@ public class SpatialMeshController : MonoBehaviour
         var collider = filter.GetComponent<MeshCollider>();
         if (collider != null)
         {
-            // 同じメッシュを入れ直しても作り直されないので、いったん外してから入れる
             collider.sharedMesh = null;
             collider.sharedMesh = filter.sharedMesh;
         }

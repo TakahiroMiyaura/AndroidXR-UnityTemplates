@@ -1,3 +1,8 @@
+// Copyright (c) 2026 Takahiro Miyaura
+// SPDX-License-Identifier: BSL-1.0
+// Distributed under the Boost Software License, Version 1.0.
+// See https://www.boost.org/LICENSE_1_0.txt
+
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -7,12 +12,12 @@ using UnityEngine;
 using UnityEngine.Rendering;
 
 /// <summary>
-/// 手のゴースト表示に使う XR Hands の HandVisualizer サンプルを Package Manager から取り込む。
-/// テンプレートにはサンプルを同梱していない（シーンは GUID で参照しているので、取り込むと自動でつながる）。
-/// 取り込んだマテリアルは Built-in 用なので、URP のシェーダーに切り替えて保存する（しないと手がピンクになる）。
+/// 手のゴースト表示に使う XR Hands の HandVisualizer サンプルを取り込み、マテリアルを URP のシェーダーに切り替える。
+/// テンプレートにはサンプルを同梱していない。シーンは GUID で参照しているので、取り込むと自動でつながる。
+/// メニュー Tools/Android XR/Import Hand Visualizer Sample。AndroidXRProjectInit.Run からも呼ばれる。
 ///
-/// Imports the XR Hands "HandVisualizer" sample (used for the hand visuals). The templates do not ship the sample;
-/// the scenes reference its prefabs by GUID, so they reconnect after the import.
+/// Imports the XR Hands "HandVisualizer" sample used for the hand visuals and switches its materials to URP shaders.
+/// The templates do not ship the sample; the scenes reference its prefabs by GUID, so they reconnect after the import.
 /// Menu: Tools > Android XR > Import Hand Visualizer Sample. AndroidXRProjectInit.Run also calls this.
 /// </summary>
 public static class AndroidXRHandVisualizer
@@ -30,6 +35,7 @@ public static class AndroidXRHandVisualizer
         Import(force: false);
     }
 
+    /// <summary>サンプルを取り込み（取り込み済みなら force のときだけ）、シェーダーを切り替える。</summary>
     static void Import(bool force)
     {
         var sample = Sample.FindByPackage(Package, null).FirstOrDefault(s => s.displayName == SampleName);
@@ -47,14 +53,13 @@ public static class AndroidXRHandVisualizer
         ApplyPipelineShaders(sample.importPath);
     }
 
-    // サンプルの MaterialPipelineHandler.asset に書かれた「マテリアル → URP のシェーダー名」に従って切り替える
+    /// <summary>サンプルの MaterialPipelineHandler.asset にある「マテリアル → URP のシェーダー名」に従って切り替え、保存する。</summary>
     static void ApplyPipelineShaders(string importPath)
     {
         if (GraphicsSettings.currentRenderPipeline == null) return;
-        var projectRoot = Path.GetDirectoryName(Application.dataPath);
-        var rel = Path.GetRelativePath(projectRoot, importPath).Replace('\\', '/');
         var handler = Directory.GetFiles(importPath, "MaterialPipelineHandler.asset", SearchOption.AllDirectories).FirstOrDefault();
         if (handler == null) return;
+        var rel = Path.GetRelativePath(Path.GetDirectoryName(Application.dataPath), importPath).Replace('\\', '/');
 
         var pattern = new Regex(@"material: \{fileID: \d+, guid: (\w+), type: \d\}\s+useSRPShaderName: \d\s+scriptableRenderPipelineShaderName: (.+)");
         foreach (Match m in pattern.Matches(File.ReadAllText(handler)))

@@ -15,7 +15,7 @@ MonoBehaviour:
   settings:
     entries:
     - key: 7
-      value: {fileID: 11400000, guid: c9768aaf76e436d4288574dad8a6ce79, type: 2}
+      value: {fileID: 11400000, guid: 0dc247bb85664d0458c386dfa0ad6a34, type: 2}
     - key: 1
       value: {fileID: 11400000, guid: c677e5c4eb85b7849a8da406775c299d, type: 2}
   buildPreferences:

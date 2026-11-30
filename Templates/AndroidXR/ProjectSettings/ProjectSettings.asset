@@ -4,7 +4,7 @@
 PlayerSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 28
-  productGUID: 0b1b404d0ce3ef443a238bedf1e1a4e1
+  productGUID: 774bf8b328a50f544b52657778156de2
   AndroidProfiler: 0
   AndroidFilterTouchesWhenObscured: 0
   AndroidEnableSustainedPerformanceMode: 0
@@ -933,7 +933,7 @@ PlayerSettings:
   captureStartupLogs: {}
   activeInputHandler: 1
   windowsGamepadBackendHint: 0
-  cloudProjectId: bb79fb0a-997d-4656-b2a2-f5382a41774a
+  cloudProjectId: 6d431c13-2a33-4564-b328-9c47e741b3c6
   framebufferDepthMemorylessMode: 0
   qualitySettingsNames: []
   projectName: AndroidXR

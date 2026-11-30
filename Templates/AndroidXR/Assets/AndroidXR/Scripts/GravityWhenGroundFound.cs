@@ -1,18 +1,19 @@
+// Copyright (c) 2026 Takahiro Miyaura
+// SPDX-License-Identifier: BSL-1.0
+// Distributed under the Boost Software License, Version 1.0.
+// See https://www.boost.org/LICENSE_1_0.txt
+
 using UnityEngine;
 using UnityEngine.XR.Interaction.Toolkit;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
 
 /// <summary>
-/// 真下に面（空間認識のメッシュのコライダーなど）が見つかるまで Rigidbody を止めておき、見つかったら重力で落とす。
-/// メッシュができる前に落とすと、現実の床をすり抜けて落ち続けるため。
-/// 落ちすぎた（床をすり抜けた）ときは最初の位置に戻す。
-/// waitUntilGrabbed が ON なら、一度つかんで離すまでは宙に浮かせておく（つかんで離すと落ちる）。
-/// つかんでいるあいだは何もしない（XRI の XRGrabInteractable・MRTK3 の ObjectManipulator が Rigidbody を動かす）。
+/// 真下に面（空間メッシュのコライダーなど）が見つかるまで Rigidbody を止めておき、見つかったら重力で落とす。
+/// resetBelow より下に落ちたら最初の位置に戻す。waitUntilGrabbed が ON なら、一度つかんで離すまで浮かせておく。
+/// つかまれている間（XRI の XRGrabInteractable・MRTK3 の ObjectManipulator）は Rigidbody に触らない。
 ///
 /// Keeps the Rigidbody kinematic until a surface (e.g. the spatial mesh collider) is found below, then lets it fall.
-/// Without this, the object falls through the real floor before the spatial mesh exists.
-/// If it falls too far (through the floor), it is reset to its start pose.
-/// With waitUntilGrabbed, the object floats until it is grabbed and released once.
+/// Resets to the start pose when it falls below resetBelow. With waitUntilGrabbed, it floats until grabbed and released once.
 /// While an interactor holds it, this component leaves the Rigidbody alone.
 /// </summary>
 [RequireComponent(typeof(Rigidbody))]
@@ -30,6 +31,8 @@ public class GravityWhenGroundFound : MonoBehaviour
     bool released;
     bool grabbedOnce;
 
+    bool IsHeld => interactable != null && interactable.isSelected;
+
     void Awake()
     {
         body = GetComponent<Rigidbody>();
@@ -37,8 +40,6 @@ public class GravityWhenGroundFound : MonoBehaviour
         startPosition = transform.position;
         startRotation = transform.rotation;
         body.isKinematic = true;
-        // 空間メッシュは厚みの無い面なので、速く落ちると 1 ステップで抜ける（AURA で床をすり抜け続けた）。
-        // Speculative は Kinematic でも使え、つかむ・離すで isKinematic を切り替えても警告が出ない
         if (body.collisionDetectionMode == CollisionDetectionMode.Discrete)
             body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
     }
@@ -53,8 +54,7 @@ public class GravityWhenGroundFound : MonoBehaviour
         if (interactable != null) interactable.selectExited.RemoveListener(OnSelectExited);
     }
 
-    // XRGrabInteractable は離したときに、つかむ前の isKinematic に戻す（selectExited より前）。
-    // つかむ前は止めていた物も、面が見つかっていれば落とす
+    /// <summary>離されたら、面が見つかっていれば落とす。</summary>
     void OnSelectExited(SelectExitEventArgs args)
     {
         if (interactable.isSelected) return;
@@ -64,29 +64,28 @@ public class GravityWhenGroundFound : MonoBehaviour
 
     void FixedUpdate()
     {
-        if (interactable != null && interactable.isSelected) return;
+        if (IsHeld) return;
 
-        if (!released)
+        if (released)
         {
-            if (waitUntilGrabbed && !grabbedOnce) return;
-            // 自分のコライダーに当たらないよう、少し下から調べる
-            var origin = transform.position + Vector3.down * 0.2f;
-            if (Physics.Raycast(origin, Vector3.down, maxGroundDistance, ~0, QueryTriggerInteraction.Ignore))
-            {
-                released = true;
-                body.isKinematic = false;
-                Debug.Log($"[GravityWhenGroundFound] {name}: ground found, falling");
-            }
+            if (transform.position.y < resetBelow) ResetToStart();
             return;
         }
 
-        if (transform.position.y < resetBelow) ResetToStart();
+        if (waitUntilGrabbed && !grabbedOnce) return;
+        var origin = transform.position + Vector3.down * 0.2f;
+        if (Physics.Raycast(origin, Vector3.down, maxGroundDistance, ~0, QueryTriggerInteraction.Ignore))
+        {
+            released = true;
+            body.isKinematic = false;
+            Debug.Log($"[GravityWhenGroundFound] {name}: ground found, falling");
+        }
     }
 
-    /// <summary>最初の位置・向きに戻して止める（リセットボタンから呼ぶ）。 Returns to the start pose and stops.</summary>
+    /// <summary>最初の位置・向きに戻して止める（リセットボタンから呼ぶ）。</summary>
     public void ResetToStart()
     {
-        if (interactable != null && interactable.isSelected) return;
+        if (IsHeld) return;
         if (!body.isKinematic)
         {
             body.linearVelocity = Vector3.zero;

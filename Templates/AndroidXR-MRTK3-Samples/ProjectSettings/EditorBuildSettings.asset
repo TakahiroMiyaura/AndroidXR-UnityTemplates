@@ -10,7 +10,7 @@ EditorBuildSettings:
     guid: 1300a9dceb058844b865199dcd557fc7
   - enabled: 1
     path: Assets/Scenes/HandInteractionExamples_Passthrough.unity
-    guid: 66154d4d0ad715a4db18d1bcdd54fadd
+    guid: 278d44259d5ad9a40ac8454f5bc2c2dd
   - enabled: 1
     path: Assets/Scenes/Audio/AudioLoFiExample.unity
     guid: 55d611c1e8a4195458154cbf73dde755
@@ -112,7 +112,7 @@ EditorBuildSettings:
     guid: de559429d95050746be9456af0fa1e6f
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
-    com.unity.xr.arfoundation.simulation_settings: {fileID: 11400000, guid: 901f959a44d7d044fb23b9482e66cf05, type: 2}
-    com.unity.xr.management.loader_settings: {fileID: 11400000, guid: 904246d9a64570243b0e26fd137a7307, type: 2}
-    com.unity.xr.openxr.settings4: {fileID: 11400000, guid: 2bf85c9aebfb2d3439569c040c29151c, type: 2}
+    com.unity.xr.arfoundation.simulation_settings: {fileID: 11400000, guid: 3b80995fd608f2e44b9fd3fd3fd80ab0, type: 2}
+    com.unity.xr.management.loader_settings: {fileID: 11400000, guid: dd6dfebefe31747478c9b1d0aebad6e9, type: 2}
+    com.unity.xr.openxr.settings4: {fileID: 11400000, guid: 10d06789069d0784c93a112d74fd0e76, type: 2}
   m_UseUCBPForAssetBundles: 0

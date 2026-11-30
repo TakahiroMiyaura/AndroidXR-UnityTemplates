@@ -17,7 +17,7 @@ Unity Hub の新規作成画面、または Unity CLI の `unity projects create
 
 | テンプレート | シーン |
 |---|---|
-| Android XR | `VR_SampleScene`（最初）、`Passthrough_SampleScene`、`Trackpad_SampleScene`（AURA のパックなどのトラックパッドでキューブを動かす。下記参照） |
+| Android XR | `VR_SampleScene`（最初）、`Passthrough_SampleScene`、`Trackpad_SampleScene`（AURA のパックなどのトラックパッドの値を見る。パススルー。下記参照） |
 | Android XR with MRTK3 | `MRTK3_VR_SampleScene`（最初）、`MRTK3_Passthrough_SampleScene`、`MRTK3_EyeAndHand_SampleScene`（視線で選び、手で掴む。シーン内に英語の説明あり） |
 | Android XR with MRTK3 (Samples) | `HandInteractionExamples`（最初）、`HandInteractionExamples_Passthrough`（パススルーと空間認識を使うように改造したもの）、ほかの公式サンプル（Android XR で使えるものだけビルドに入れる。手のメニューの「次へ／前へ」で切り替え）。上記 MRTK3 の 3 シーンは MRTK3 のサンプルではないので入れていません |
 
@@ -54,10 +54,10 @@ Samples の公式サンプルのうち、次のシーンはプロジェクトに
   - キューブは一度つかんで離すまで空中で止まり、離すと落ちる。パススルーのシーンのボールは、真下に空間認識のメッシュが見つかると落ちる。メッシュの穴（見えていない陰の部分など）から落ちた物は元の位置に戻る
   - **Reset Button** を指で押すと、キューブとボールが元の位置に戻る（`PokeButtonVisual` がボタンを押し込み、色を変える）
   - `Tools > Android XR > Add Hand Interaction` で、ほかのシーンの XR Origin にも同じ手を追加できる
-- トラックパッド（`Trackpad_SampleScene`、Android XR テンプレート）: XREAL Project AURA のパックなどのトラックパッドで、正面のキューブを動かす。パネルの横の大きな **RAW** ボタンを押すと、2 通りの取り方を切り替える
-  - RAW: OFF（起動時）は OpenXR のマウス（Android Mouse Interaction Profile）。来るのは `click`（1 本指）・`secondaryClick`（2 本指）・`scroll`（2 本指でなぞる。移動量だけで、値が変わるのは 1 秒に約 18 回）だけ。触れると色が変わり、2 本指で上下に 1 回なぞるごとに 15 度回る。OS のカーソルやランチャーの操作はそのまま使える。パックが無ければマウス（`Mouse.current`。Bluetooth マウスなど）を使う
-  - RAW: ON は Android の Pointer Capture（`Assets/AndroidXR/Scripts/TrackpadCapture.cs`。権限も manifest の変更も不要）。指ごとの絶対座標が来る（AURA のパックで 0〜1440 × 0〜2880、1 秒に約 70 回。指は 7 本まで認識した）。指を置いた位置から縦に動かすと大きさ、横に動かすと向きが変わる。最初に 60 単位（約 2.5 mm）動いた向きで、そのタッチを縦か横に固定する。キャプチャ中は OS のカーソルとランチャーの操作が止まり、OFF に戻すと戻る。アプリが前面でなくなると Android がキャプチャを解くので、1 秒ごとに取り直す
-  - パネル（指の点・click のランプ・更新回数・指の本数）は `TrackpadSample` が実行時に作る
+- トラックパッド（`Trackpad_SampleScene`、Android XR テンプレート）: XREAL AURA のパックなどのトラックパッドの値を、パススルーの中のパネルに数値と 2 軸の図で出す。パネルの横の大きな **RAW** ボタンを押すと、2 通りの取り方を切り替える
+  - RAW: OFF（起動時）は OpenXR のマウス（Android Mouse Interaction Profile）。`click`（1 本指）・`secondaryClick`（2 本指）・`tertiaryClick`（3 本指）・`scrollActivate`・`scroll`（移動量だけで、値が変わるのは 1 秒に約 18 回）・`gestureScroll`（2 本指を置いた位置からの距離。パッドの端から端までが 1）を出す。OS のカーソルやランチャーの操作はそのまま使える。`gestureScroll` には Feature「Android XR Trackpad Gestures Interaction」（Extensions）が要る。Project Validation の「Experimental feature in use」の Fix はこれを OFF にするので押さない（テンプレートはこの警告 1 件を意図して残している）
+  - RAW: ON は Android の Pointer Capture（`Assets/AndroidXR/Scripts/TrackpadCapture.cs`。権限も manifest の変更も不要）。指の本数と、指ごとの絶対座標を出す（AURA のパックで 0〜1440 × 0〜2880、1 秒に約 70 回。指は 7 本まで認識した）。キャプチャ中は OpenXR のマウスの値と、OS のカーソル・ランチャーの操作が止まり、OFF に戻すと戻る。アプリが前面でなくなると Android がキャプチャを解くので、1 秒ごとに取り直す
+  - パネルは `TrackpadSampleView` が実行時に作る（部品は `TrackpadUI`、OpenXR の値の読み取りは `TrackpadMouse`）
   - Pointer Capture の値は Input System・XRI・OpenXR のどれにも入らない。自分のスクリプトから `TrackpadCapture.Read` で読む
 - MRTK3: Android XR 用のプロファイル（手の関節を XR Hands から取る `UnityHandsSubsystem`）を Android に割り当て
 - `Assets/Editor/ManifestDedupe.cs`: `uses-feature android.software.xr.api.spatial` の二重注入を畳む（無いと APK のビルドが失敗する）

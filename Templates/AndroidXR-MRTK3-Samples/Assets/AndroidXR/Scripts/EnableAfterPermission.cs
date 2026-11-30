@@ -1,3 +1,8 @@
+// Copyright (c) 2026 Takahiro Miyaura
+// SPDX-License-Identifier: BSL-1.0
+// Distributed under the Boost Software License, Version 1.0.
+// See https://www.boost.org/LICENSE_1_0.txt
+
 using UnityEngine;
 #if UNITY_ANDROID && !UNITY_EDITOR
 using UnityEngine.Android;
@@ -5,13 +10,12 @@ using UnityEngine.Android;
 
 /// <summary>
 /// Android の権限が許可されてから、指定したコンポーネントを有効にする。
-/// Android XR の空間認識（AR Mesh Manager）やオクルージョンは SCENE_UNDERSTANDING_FINE が必要で、
-/// 許可の前に有効にするとエラーになるため、シーンでは無効にしておき、許可されたらこれで有効にする。
+/// 空間認識やオクルージョンのように SCENE_UNDERSTANDING_FINE が要るコンポーネントはシーンでは無効にしておき、これで有効にする。
 /// Editor では許可を求めずにすぐ有効にする。
 ///
 /// Enables the target components after an Android permission is granted.
-/// Android XR meshing (AR Mesh Manager) and occlusion need SCENE_UNDERSTANDING_FINE; keep them disabled in the scene
-/// and let this component enable them once the permission is granted. In the Editor they are enabled immediately.
+/// Keep components that need SCENE_UNDERSTANDING_FINE (meshing, occlusion) disabled in the scene and list them here.
+/// In the Editor they are enabled immediately.
 /// </summary>
 public class EnableAfterPermission : MonoBehaviour
 {
@@ -35,6 +39,7 @@ public class EnableAfterPermission : MonoBehaviour
 #endif
     }
 
+    /// <summary>targets のコンポーネントをすべて有効にする。</summary>
     void EnableTargets()
     {
         foreach (var target in targets)

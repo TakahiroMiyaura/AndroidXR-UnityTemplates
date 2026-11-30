@@ -1,3 +1,8 @@
+// Copyright (c) 2026 Takahiro Miyaura
+// SPDX-License-Identifier: BSL-1.0
+// Distributed under the Boost Software License, Version 1.0.
+// See https://www.boost.org/LICENSE_1_0.txt
+
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -8,31 +13,25 @@ using UnityEditor.Android;
 using UnityEngine;
 
 /// <summary>
-/// 生成された Gradle プロジェクトの AndroidManifest から重複要素を畳む。
+/// 生成された Gradle プロジェクトの AndroidManifest から、android:name が同じ uses-permission / uses-feature / uses-native-library を 1 つに畳む。
+/// androidxr-openxr と Android XR Extensions を同居させると uses-feature android.software.xr.api.spatial が版違いで 2 行になり、
+/// マニフェストのマージが失敗するため。version が食い違うときは高い方を残す。各パッケージの後処理より後に走る。
 ///
-/// com.unity.xr.androidxr-openxr と com.google.xr.extensions を同居させると、
-/// `uses-feature android.software.xr.api.spatial` が version=1 と version=3 の 2 行になり、
-/// 属性が一致しないためマニフェストマージャが落ちる（Duplicate / Validation failed）。
-///  - com.unity.xr.androidxr-openxr の SpatialAPIFeaturesConfigurator: 有効な拡張から最小版を算出（既定構成では 1）
-///  - com.google.xr.extensions の XRSessionFeatureBuildHooks: Target API Version が Automatic のとき enum 末尾（3）
-///
-/// どちらも「同じことを 2 回言っている」だけなので、**最後に畳めば意味は変わらない**。
-/// uses-feature の version が食い違う場合は**高い方を採用**する（低い方は上位互換で満たされる）。
-///
-/// callbackOrder を大きくして、各パッケージの後処理より後に走らせる。
+/// Merges duplicate uses-permission / uses-feature / uses-native-library entries (same android:name) in the generated manifests.
+/// Without it, androidxr-openxr and Android XR Extensions both add android.software.xr.api.spatial and the manifest merge fails.
+/// When versions differ, the higher one is kept. Runs after the packages' own build hooks.
 /// </summary>
 public class ManifestDedupe : IPostGenerateGradleAndroidProject
 {
     public int callbackOrder => 9999;
 
-    // 名前で一意にすべき要素。いずれも android:name がキー。
     static readonly string[] DedupeElements = { "uses-permission", "uses-feature", "uses-native-library" };
 
     const string AndroidNs = "http://schemas.android.com/apk/res/android";
 
+    /// <summary>unityLibrary の 2 つの AndroidManifest.xml を畳む。</summary>
     public void OnPostGenerateGradleAndroidProject(string unityLibraryPath)
     {
-        // unityLibraryPath = .../Gradle/unityLibrary
         var targets = new[]
         {
             Path.Combine(unityLibraryPath, "src", "main", "AndroidManifest.xml"),
@@ -46,6 +45,7 @@ public class ManifestDedupe : IPostGenerateGradleAndroidProject
         }
     }
 
+    /// <summary>1 つの AndroidManifest.xml から重複を取り除き、変わったら保存する。</summary>
     static void Dedupe(string path)
     {
         if (!File.Exists(path))
@@ -57,17 +57,14 @@ public class ManifestDedupe : IPostGenerateGradleAndroidProject
         var doc = new XmlDocument();
         doc.Load(path);
         var root = doc.DocumentElement;
-        if (root == null) return;
 
         var removed = 0;
         foreach (var elementName in DedupeElements)
         {
-            // manifest 直下と application 直下の両方に出る（uses-native-library は application 側）
-            foreach (XmlElement parent in Parents(root))
+            foreach (var parent in Parents(root))
             {
                 var byName = new Dictionary<string, XmlElement>(StringComparer.Ordinal);
-                foreach (var el in parent.ChildNodes.OfType<XmlElement>()
-                             .Where(e => e.Name == elementName).ToList())
+                foreach (var el in parent.ChildNodes.OfType<XmlElement>().Where(e => e.Name == elementName).ToList())
                 {
                     var name = el.GetAttribute("name", AndroidNs);
                     if (string.IsNullOrEmpty(name)) continue;
@@ -78,23 +75,20 @@ public class ManifestDedupe : IPostGenerateGradleAndroidProject
                         continue;
                     }
 
-                    // version が食い違うなら高い方を残す
                     var keptV = ParseVersion(kept.GetAttribute("version", AndroidNs));
                     var thisV = ParseVersion(el.GetAttribute("version", AndroidNs));
                     if (thisV > keptV)
                     {
                         parent.RemoveChild(kept);
                         byName[name] = el;
-                        Debug.Log($"[ManifestDedupe] {elementName} '{name}': version {keptV} を捨てて {thisV} を採用");
                     }
                     else
                     {
                         parent.RemoveChild(el);
-                        if (thisV != keptV)
-                            Debug.Log($"[ManifestDedupe] {elementName} '{name}': version {thisV} を捨てて {keptV} を採用");
-                        else
-                            Debug.Log($"[ManifestDedupe] {elementName} '{name}': 完全重複を 1 つ削除");
                     }
+                    Debug.Log(thisV == keptV
+                        ? $"[ManifestDedupe] {elementName} '{name}': 完全重複を 1 つ削除"
+                        : $"[ManifestDedupe] {elementName} '{name}': version {Math.Min(keptV, thisV)} を捨てて {Math.Max(keptV, thisV)} を採用");
                     removed++;
                 }
             }
@@ -111,6 +105,7 @@ public class ManifestDedupe : IPostGenerateGradleAndroidProject
         }
     }
 
+    /// <summary>重複を探す親要素（manifest と application）を返す。</summary>
     static IEnumerable<XmlElement> Parents(XmlElement root)
     {
         yield return root;
@@ -118,17 +113,13 @@ public class ManifestDedupe : IPostGenerateGradleAndroidProject
             yield return app;
     }
 
-    /// <summary>android:version は 10 進 ("3") と 16 進 ("0x00010001") の両方が来る。</summary>
+    /// <summary>android:version を 10 進（"3"）または 16 進（"0x00010001"）として読む。読めなければ -1。</summary>
     static long ParseVersion(string s)
     {
         if (string.IsNullOrEmpty(s)) return -1;
         s = s.Trim();
-        try
-        {
-            if (s.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
-                return Convert.ToInt64(s.Substring(2), 16);
-            return long.Parse(s, CultureInfo.InvariantCulture);
-        }
-        catch { return -1; }
+        var hex = s.StartsWith("0x", StringComparison.OrdinalIgnoreCase);
+        return long.TryParse(hex ? s.Substring(2) : s, hex ? NumberStyles.AllowHexSpecifier : NumberStyles.Integer,
+            CultureInfo.InvariantCulture, out var v) ? v : -1;
     }
 }

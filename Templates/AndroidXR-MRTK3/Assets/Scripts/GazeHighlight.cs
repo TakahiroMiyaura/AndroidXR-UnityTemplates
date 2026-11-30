@@ -1,3 +1,8 @@
+// Copyright (c) 2026 Takahiro Miyaura
+// SPDX-License-Identifier: BSL-1.0
+// Distributed under the Boost Software License, Version 1.0.
+// See https://www.boost.org/LICENSE_1_0.txt
+
 using MixedReality.Toolkit;
 using UnityEngine;
 
@@ -6,7 +11,7 @@ using UnityEngine;
 /// アイトラッキングが OFF のときは、頭の向きで「見ている」と判定される。
 ///
 /// Changes the color while the object is looked at or grabbed (for MRTK3 StatefulInteractable, e.g. ObjectManipulator).
-/// When eye tracking is off, head gaze is used to decide what you are looking at.
+/// When eye tracking is off, head gaze decides what you are looking at.
 /// </summary>
 [RequireComponent(typeof(StatefulInteractable))]
 public class GazeHighlight : MonoBehaviour
